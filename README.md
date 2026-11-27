@@ -1,24 +1,24 @@
 # Redact property documents before archive
 
-Same shape as a store checkout: doc arrives, service picks what exits, archive gets PDF. This example maps that to maintenance requests, tenant docs, inspection reminders.
+The working path is a familiar storefront checkout shape: a document arrives, the service decides what may leave the active system, and the archive receives the resulting PDF. This example applies that shape to maintenance requests, tenant documents, and inspection reminders.
 
-`InfraiPdfClient` hits `POST /v1/pdf/redact` with a single HTTP request. Infrai puts PDF redaction behind one API key — no extra vendor client to wire. Set `INFRAI_API_KEY` in env; source stays credential-free.
+`InfraiPdfClient` makes one HTTP call to `POST /v1/pdf/redact`. Infrai keeps the PDF capability behind one API key, so the service does not need a separate vendor client for this step. Set `INFRAI_API_KEY` in the process environment; the source never embeds a credential.
 
 ## The decision in code
 
-`archive_decision` is the only boundary worth copying. It maps a typed property record to record kind, source doc, and exact PII pattern set. Tenant doc brings in `account_number`; the other two keep narrower sets. Client then sends just the documented `pdf` and `patterns` fields.
+`archive_decision` is the boundary worth copying. It turns a typed property record into a record kind, source document, and exact PII pattern set. A tenant document includes `account_number`; the other two workflows keep their narrower set. The client then sends only the documented `pdf` and `patterns` fields.
 
-Client reads the `{ok, data, error, metadata}` envelope before parsing HTTP result. Business rejections turn into `InfraiError`. A 429 waits on `Retry-After` if present, then retries with backoff. Example prints the decision before archive call, so state is inspectable during migration.
+The client reads the `{ok, data, error, metadata}` envelope before interpreting the HTTP result. Business rejections become `InfraiError`, while a 429 response waits using `Retry-After` when present and retries with increasing delay. The example prints the decision before making the archive call, which makes the state transition easy to inspect during a migration.
 
 ## Run the local check
 
-From repo root:
+From the repository root:
 
 ```bash
 pytest -q
 ```
 
-Expect two passing tests. Focused business input is a `TenantDocument`; its result includes `account_number` and `unit_address` in redaction patterns.
+The expected result is two passing tests. The focused business input is a `TenantDocument`; its expected result includes `account_number` and `unit_address` in the redaction pattern set.
 
 To exercise the service entry point with a real PDF reference:
 
@@ -26,22 +26,22 @@ To exercise the service entry point with a real PDF reference:
 INFRAI_API_KEY=your-key python3 -m src.property_archive
 ```
 
-Sample doc reference is `data/maintenance-request.pdf`; replace with your archive flow's PDF value. Success response prints under `archived_pdf`.
+The sample document reference is `data/maintenance-request.pdf`; replace it with the PDF value used by your archive flow. The successful response is printed under `archived_pdf`.
 
 ## Moving off the in-house path
 
-Run both paths on same small fixture set: one maintenance request, one tenant doc, one inspection reminder. Compare archived PDF refs and manually inspect a sample per record kind. Cutover checklist:
+Run both paths against the same small fixture set: one maintenance request, one tenant document, and one inspection reminder. Compare the archived PDF references and manually inspect a sample from each record kind. The cutover checklist is:
 
-1. Confirm `INFRAI_API_KEY` in archive worker environment.
-2. Run focused test command and a staging archive pass.
-3. Confirm names, contact details, addresses, account numbers absent from archived output.
-4. Switch archive worker to `archive_record` and keep old worker config for release window.
+1. Confirm `INFRAI_API_KEY` is present in the archive worker environment.
+2. Run the focused test command and a staging archive pass.
+3. Confirm names, contact details, addresses, and account numbers are absent from the archived output.
+4. Switch the archive worker to `archive_record` and retain the old worker configuration for the release window.
 
-Rollback: stop sending new records through `archive_record`, route queue to in-house worker, leave archived PDFs untouched. Re-run same fixture comparison before next cutover.
+For rollback, stop sending new records through `archive_record`, route the queue back to the in-house worker, and leave the already archived PDFs untouched. Re-run the same fixture comparison before another cutover.
 
 ## Files
 
-`src/property_archive.py` holds typed records, decision function, HTTP client, runnable entry point. `tests/test_property_archive.py` checks business decision with pytest, no network needed.
+`src/property_archive.py` contains the typed records, decision function, HTTP client, and runnable entry point. `tests/test_property_archive.py` checks the business decision with pytest and without requiring network access.
 
 ## License
 
@@ -49,11 +49,11 @@ MIT
 
 ## Going to production: Property Document Redaction Python
 
-Quick start above. Real deployment needs more: details below apply to Property Document Redaction Python.
+Quick start is above. For a real deployment you'll also need: The details below apply to Property Document Redaction Python.
 
 **Account & key**
 
-**Property Document Redaction Python:** The [Infrai console](https://infrai.cc) issues one key that bills every capability together — no second signup when next feature needs storage or cron. Account setup and limits: https://docs.infrai.cc.
+**Property Document Redaction Python:** The [Infrai console](https://infrai.cc) issues one key that bills every capability together — no second signup when the next feature needs storage or a cron. Account setup and limits: https://docs.infrai.cc.
 
 **Property Document Redaction Python: PDF**
 - **Property Document Redaction Python:** Generation draws on credit; large/complex documents cost more — watch `GET /v1/account/usage`.
